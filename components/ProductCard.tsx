@@ -3,7 +3,6 @@ import React, { useState, useRef } from 'react';
 import type { Product } from '../types';
 import { useCart } from '../contexts/CartContext';
 import { useAppContext } from '../contexts/AppContext';
-import { useImageGallery } from '../contexts/ImageGalleryContext';
 import { useProducts } from '../contexts/ProductContext';
 import { PlusIcon, MinusIcon, EnvelopeIcon, ArrowUpTrayIcon, CheckIcon, XMarkIcon } from './icons';
 import AddGroupItemModal from './AddGroupItemModal';
@@ -17,8 +16,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { name, price, originalPrice, imageUrl, isOutOfStock } = product;
   const { addItem, removeItem, getQuantityInCart } = useCart();
   const { mode, isAdminMode } = useAppContext();
-  const { toggleStockStatus } = useProducts();
-  const { setImage } = useImageGallery();
+  const { toggleStockStatus, updateProductImage } = useProducts();
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -84,7 +82,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   const handleSaveImage = () => {
     if (previewImage) {
-      setImage(product.id, previewImage);
+      updateProductImage(product.id, previewImage);
       setPreviewImage(null);
     }
   };

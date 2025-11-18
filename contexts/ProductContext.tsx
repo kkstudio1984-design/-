@@ -2,69 +2,93 @@ import React, { createContext, useContext, ReactNode } from 'react';
 import { create } from 'zustand';
 import type { Product } from '../types';
 import { PRODUCTS as initialProducts } from '../constants';
-import { useImageGalleryStore } from './ImageGalleryContext';
+
+// A single key for all user modifications to products
+const LOCAL_STORAGE_KEY = 'dessertShopProductModifications';
+
+// Type for the stored modifications. We store a map of productId to its changes.
+type ProductModifications = Record<number, {
+    isOutOfStock?: boolean;
+    imageUrl?: string;
+}>;
+
+// Function to load modifications from localStorage
+const loadModifications = (): ProductModifications => {
+    try {
+        const storedJson = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        return storedJson ? JSON.parse(storedJson) : {};
+    } catch (error) {
+        console.error("Error loading product modifications from localStorage:", error);
+        return {};
+    }
+};
+
+// Function to save modifications to localStorage
+const saveModifications = (modifications: ProductModifications) => {
+    try {
+        const json = JSON.stringify(modifications);
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, json);
+    } catch (error) {
+        console.error("Error saving product modifications to localStorage:", error);
+    }
+};
+
+// Function to apply modifications to the initial product list
+const getInitialProducts = (): Product[] => {
+    const modifications = loadModifications();
+    return initialProducts.map(product => {
+        const mod = modifications[product.id];
+        if (mod) {
+            return { ...product, ...mod };
+        }
+        return product;
+    });
+};
 
 interface ProductState {
   products: Product[];
   toggleStockStatus: (productId: number) => void;
+  updateProductImage: (productId: number, dataUrl: string) => void;
 }
 
-const LOCAL_STORAGE_KEY = 'dessertShopProductState';
+const useProductStore = create<ProductState>((set, get) => ({
+    products: getInitialProducts(),
 
-type StoredProductState = {
-  id: number;
-  isOutOfStock: boolean;
-};
+    toggleStockStatus: (productId) => {
+        const updatedProducts = get().products.map(p =>
+          p.id === productId ? { ...p, isOutOfStock: !p.isOutOfStock } : p
+        );
+        
+        // Update localStorage
+        const modifications = loadModifications();
+        const productMod = modifications[productId] || {};
+        const product = updatedProducts.find(p => p.id === productId);
+        if (product) {
+            productMod.isOutOfStock = product.isOutOfStock;
+            modifications[productId] = productMod;
+            saveModifications(modifications);
+        }
 
-const saveProductStateToStorage = (products: Product[]) => {
-    try {
-        const stateToStore: StoredProductState[] = products.map(p => ({
-            id: p.id,
-            isOutOfStock: !!p.isOutOfStock,
-        }));
-        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateToStore));
-    } catch (error) {
-        console.error("Error saving product state to localStorage:", error);
+        // Update state
+        set({ products: updatedProducts });
+    },
+
+    updateProductImage: (productId, dataUrl) => {
+        const updatedProducts = get().products.map(p =>
+            p.id === productId ? { ...p, imageUrl: dataUrl } : p
+        );
+
+        // Update localStorage
+        const modifications = loadModifications();
+        const productMod = modifications[productId] || {};
+        productMod.imageUrl = dataUrl;
+        modifications[productId] = productMod;
+        saveModifications(modifications);
+
+        // Update state
+        set({ products: updatedProducts });
     }
-};
-
-const buildProducts = (): Product[] => {
-    const customImages = useImageGalleryStore.getState().images;
-    const storedStateJSON = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-    const stateMap = storedStateJSON
-      ? new Map((JSON.parse(storedStateJSON) as StoredProductState[]).map(s => [s.id, s]))
-      : new Map();
-
-    return initialProducts.map(initialProduct => {
-      const storedState = stateMap.get(initialProduct.id);
-      const customImage = customImages[initialProduct.id];
-      return {
-        ...initialProduct,
-        isOutOfStock: storedState ? storedState.isOutOfStock : initialProduct.isOutOfStock,
-        imageUrl: customImage || initialProduct.imageUrl,
-      };
-    });
-};
-
-const useProductStore = create<ProductState>((set, get) => {
-    const initialState: ProductState = {
-        products: buildProducts(),
-        toggleStockStatus: (productId) => {
-            const updatedProducts = get().products.map(p => 
-              p.id === productId ? { ...p, isOutOfStock: !p.isOutOfStock } : p
-            );
-            saveProductStateToStorage(updatedProducts);
-            set({ products: updatedProducts });
-        },
-    };
-
-    // Subscribe to the image gallery store to keep products in sync
-    useImageGalleryStore.subscribe(() => {
-        set({ products: buildProducts() });
-    });
-
-    return initialState;
-});
+}));
 
 const ProductContext = createContext<typeof useProductStore | undefined>(undefined);
 

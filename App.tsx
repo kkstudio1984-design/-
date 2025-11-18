@@ -4,14 +4,12 @@ import type { Product } from './types';
 import { CartProvider, useCart } from './contexts/CartContext';
 import { AppProvider } from './contexts/AppContext';
 import { ProductProvider, useProducts } from './contexts/ProductContext';
-import { ImageGalleryProvider } from './contexts/ImageGalleryContext';
 import Header from './components/Header';
 import ProductCard from './components/ProductCard';
 import Cart from './components/Cart';
 import Announcement from './components/Announcement';
 import { ShoppingCartIcon } from './components/icons';
 
-// FIX: The `reduce` accumulator is explicitly typed using a generic argument to ensure TypeScript correctly infers the type of the grouped products object, preventing mapping errors.
 const groupProductsByCategory = (products: Product[]): Record<string, Product[]> => {
   return products.reduce<Record<string, Product[]>>((acc, product) => {
     const { category } = product;
@@ -47,7 +45,6 @@ const ProductList: React.FC = () => {
 
   return (
     <div className="w-full lg:w-2/3">
-      {/* FIX: Explicitly type the destructured arguments from `Object.entries` to resolve a type inference issue where `productList` was being inferred as `unknown`. */}
       {Object.entries(productsByCategory).map(([category, productList]: [string, Product[]]) => (
         <section key={category} className="mb-12">
           <h2 className="text-3xl font-bold text-gray-700 mb-6 pb-2 border-b-2 border-rose-200">{category}</h2>
@@ -88,13 +85,11 @@ const AppContent: React.FC = () => {
 const App: React.FC = () => {
   return (
     <AppProvider>
-      <ImageGalleryProvider>
-        <ProductProvider>
-          <CartProvider>
-            <AppContent />
-          </CartProvider>
-        </ProductProvider>
-      </ImageGalleryProvider>
+      <ProductProvider>
+        <CartProvider>
+          <AppContent />
+        </CartProvider>
+      </ProductProvider>
     </AppProvider>
   );
 };
